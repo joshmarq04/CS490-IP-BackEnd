@@ -82,6 +82,30 @@ app.post("/api/customers", (req, res) => {
   });
 });
 
+// API route: Customer #4: Edit customer details
+app.put("/api/customers/:id", (req, res) => {
+    const { id } = req.params;
+    const { first_name, last_name, email } = req.body;
+
+    if (!first_name || !last_name || !email) {
+        return res.status(400).json({ error: "Missing required fields" });
+    }
+
+    const sql = `
+        UPDATE customer
+        SET first_name = ?, last_name = ?, email = ?
+        WHERE customer_id = ?
+    `;
+
+    db.query(sql, [first_name, last_name, email, id], (err, result) => {
+        if (err) {
+          console.error("Error updating customer:", err);
+          return res.status(500).json({ error: "Database error" });
+        }
+        res.json({ message: "Customer updated successfully" });
+    });
+});
+
 
 // Start server
 app.listen(port, () => {
