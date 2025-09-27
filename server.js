@@ -47,6 +47,28 @@ app.get("/api/customers", (req, res) => {
   }
 }
 
+// API route: Customer #3: Add new customer
+app.post("/api/customers", (req, res) => {
+  const { first_name, last_name, email } = req.body;
+
+  if (!first_name || !last_name || !email) {
+    return res.status(400).json({ error: "Missing required fields" });
+  }
+
+  // Hardcode store_id=1, address_id=1, active=1 for now
+  const sql = `
+    INSERT INTO customer (store_id, first_name, last_name, email, address_id, active)
+    VALUES (1, ?, ?, ?, 1, 1)
+  `;
+
+  db.query(sql, [first_name, last_name, email], (err, result) => {
+    if (err) {
+      console.error("Error adding customer:", err);
+      return res.status(500).json({ error: "Database error" });
+    }
+    res.json({ message: "Customer added successfully", customerId: result.insertId });
+  });
+});
 
   sql += " LIMIT ? OFFSET ?";
   params.push(pageSize, offset);
