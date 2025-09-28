@@ -106,6 +106,25 @@ app.put("/api/customers/:id", (req, res) => {
     });
 });
 
+// API route: Customer #5: Delete a customer
+app.delete("/api/customers/:id", (req, res) => {
+    const { id } = req.params;
+
+    const sql = "DELETE FROM customer WHERE customer_id = ?";
+
+    db.query(sql, [id], (err, result) => {
+        if (err) {
+            console.error("Error deleting customer:", err);
+            return res.status(500).json({ error: "Database error" });
+        }
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ error: "Customer not found" });
+        }
+
+        res.json({ message: "Customer deleted successfully" });
+    });
+});
 
 // Start server
 app.listen(port, () => {
