@@ -25,6 +25,28 @@ db.connect(err => {
   console.log("Connected to MySQL Sakila database");
 });
 
+// API route: Landing #1: Top 5 rented films of all time
+app.get("/api/top-films", (req, res) => {
+    const sql = `
+        SELECT f.film_id, f.title, COUNT(r.rental_id) AS rental_count
+        FROM film f
+        INNER JOIN inventory i ON f.film_id = i.film_id
+        INNER JOIN rental r ON i.inventory_id = r.inventory_id
+        GROUP BY f.film_id, f.title
+        ORDER BY rental_count DESC
+        LIMIT 5;
+    `;
+
+    db.query(sql, (err, results) => {
+        if (err) {
+            console.error("Error fetching top films:", err);
+            return res.status(500).json({ error: "Database error" });
+        }
+        res.json(results);
+    });
+});
+
+
 // API route: Customer #1/2: Customers table with pagination and search
 app.get("/api/customers", (req, res) => {
   const page = parseInt(req.query.page) || 1;
