@@ -46,6 +46,29 @@ app.get("/api/top-films", (req, res) => {
     });
 });
 
+// API route: Landing #2: Top 5 actors in the store
+app.get("/api/top-actors", (req, res) => {
+    const sql = `
+        SELECT a.actor_id, CONCAT(a.first_name, ' ', a.last_name) AS actor_name,
+            COUNT(r.rental_id) AS rental_count
+        FROM actor a
+        INNER JOIN film_actor fa ON a.actor_id = fa.actor_id
+        INNER JOIN film f ON fa.film_id = f.film_id
+        INNER JOIN inventory i ON f.film_id = i.film_id
+        INNER JOIN rental r ON i.inventory_id = r.inventory_id
+        GROUP BY a.actor_id, actor_name
+        ORDER BY rental_count DESC
+        LIMIT 5;
+    `;
+
+    db.query(sql, (err, results) => {
+        if (err) {
+        console.error("Error fetching top actors:", err);
+        return res.status(500).json({ error: "Database error" });
+        }
+        res.json(results);
+    });
+});
 
 // API route: Customer #1/2: Customers table with pagination and search
 app.get("/api/customers", (req, res) => {
