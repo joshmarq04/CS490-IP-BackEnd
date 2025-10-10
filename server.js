@@ -100,6 +100,59 @@ app.get("/api/top-actors", (req, res) => {
     });
 });
 
+// API Route: Landing #4: Get actor details + their top 5 rented films
+app.get("/api/actor/:id", (req, res) => {
+  const actorId = req.params.id;
+
+  const sqlActor = `
+    SELECT 
+      actor_id, 
+      first_name, 
+      last_name, 
+      CONCAT(first_name, ' ', last_name) AS actor_name,
+      DATE_FORMAT(last_update, '%Y-%m-%d') AS last_update
+    FROM actor
+    WHERE actor_id = ?;
+  `;
+
+  const sqlFilms = `
+    SELECT f.film_id, f.title, COUNT(r.rental_id) AS rental_count
+    FROM film f
+    JOIN film_actor fa ON f.film_id = fa.film_id
+    JOIN inventory i ON f.film_id = i.film_id
+    JOIN rental r ON i.inventory_id = r.inventory_id
+    WHERE fa.actor_id = ?
+    GROUP BY f.film_id
+    ORDER BY rental_count DESC
+    LIMIT 5;
+  `;
+
+  // Query actor
+  db.query(sqlActor, [actorId], (err, actorResults) => {
+    if (err) {
+      console.error("Error fetching actor:", err);
+      return res.status(500).json({ error: "Database error" });
+    }
+
+    if (actorResults.length === 0) {
+      return res.status(404).json({ error: "Actor not found" });
+    }
+
+    const actor = actorResults[0];
+
+    // Query their top 5 films
+    db.query(sqlFilms, [actorId], (err, filmResults) => {
+      if (err) {
+        console.error("Error fetching actor films:", err);
+        return res.status(500).json({ error: "Database error" });
+      }
+
+      actor.top_films = filmResults;
+      res.json(actor);
+    });
+  });
+});
+
 // API route: Customer #1/2: Customers table with pagination and search
 app.get("/api/customers", (req, res) => {
   const page = parseInt(req.query.page) || 1;
