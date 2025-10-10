@@ -46,7 +46,37 @@ app.get("/api/top-films", (req, res) => {
     });
 });
 
-// API route: Landing #2: Top 5 actors in the store
+// API route: Landing #2: Get film details by ID
+app.get("/api/film/:id", (req, res) => {
+  const filmId = req.params.id;
+
+  const sql = `
+    SELECT 
+      f.film_id, 
+      f.title, 
+      f.description, 
+      f.release_year, 
+      l.name AS language, 
+      f.rating, 
+      f.length
+    FROM film f
+    JOIN language l ON f.language_id = l.language_id
+    WHERE f.film_id = ?;
+  `;
+
+  db.query(sql, [filmId], (err, results) => {
+    if (err) {
+      console.error("Error fetching film details:", err);
+      return res.status(500).json({ error: "Database error" });
+    }
+    if (results.length === 0) {
+      return res.status(404).json({ error: "Film not found" });
+    }
+    res.json(results[0]);
+  });
+});
+
+// API route: Landing #3: Top 5 actors in the store
 app.get("/api/top-actors", (req, res) => {
     const sql = `
         SELECT a.actor_id, CONCAT(a.first_name, ' ', a.last_name) AS actor_name,
