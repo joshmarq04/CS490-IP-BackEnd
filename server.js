@@ -153,6 +153,80 @@ app.get("/api/actor/:id", (req, res) => {
   });
 });
 
+// API route: Films #1: Search by name of film, name of actor, or genre
+app.get("/api/films", (req, res) => {
+  const { query = "", by = "all" } = req.query;
+  const term = `%${query}%`;
+
+  const baseCols = `
+    DISTINCT f.film_id, f.title, f.release_year, f.rating
+  `;
+
+  let sql = "";
+  let params = [];
+
+  if (by === "title") {
+    sql = `
+      SELECT ${baseCols}
+      FROM film f
+      WHERE f.title LIKE ?
+      ORDER BY f.title ASC
+      LIMIT 25
+    `;
+
+    params = [term];
+  }
+  else if (by === "actor") {
+    sql = `
+      SELECT ${baseCols}
+      FROM film f
+      JOIN film_actor fa ON f.film_id = fa.film_id
+      JOIN actor a ON fa.actor_id = a.actor_id
+      WHERE a.first_name LIKE ? OR a.last_name LIKE ? OR CONCAT(a.first_name, ' ', a.last_name) LIKE ?
+      ORDER BY f.title ASC
+      LIMIT 25
+    `;
+    params = [term, term, term];
+  }
+  else if (by === "genre") {
+    sql = `
+      SELECT ${baseCols}
+      FROM film f
+      JOIN film_category fc ON f.film_id = fc.film_id
+      JOIN category c ON fc.category_id = c.category_id
+      WHERE c.name LIKE ?
+      ORDER BY f.title ASC
+      LIMIT 25
+    `;
+    params = [term];
+  }
+  else {
+    // search title OR actor OR genre
+    sql = `
+      SELECT ${baseCols}
+      FROM film f
+      LEFT JOIN film_actor fa ON f.film_id = fa.film_id
+      LEFT JOIN actor a ON fa.actor_id = a.actor_id
+      LEFT JOIN film_category fc ON f.film_id = fc.film_id
+      LEFT JOIN category c ON fc.category_id = c.category_id
+      WHERE f.title LIKE ?
+         OR a.first_name LIKE ? OR a.last_name LIKE ? OR CONCAT(a.first_name, ' ', a.last_name) LIKE ?
+         OR c.name LIKE ?
+      ORDER BY f.title ASC
+      LIMIT 25
+    `;
+    params = [term, term, term, term, term];
+  }
+
+  db.query(sql, params, (err, results) => {
+    if (err) {
+      console.error("Error searching films:", err);
+      return res.status(500).json({ error: "Database error" });
+    }
+    res.json(results);
+  });
+});
+
 // API route: Customer #1/2: Customers table with pagination and search
 app.get("/api/customers", (req, res) => {
   const page = parseInt(req.query.page) || 1;
