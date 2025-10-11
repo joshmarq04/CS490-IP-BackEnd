@@ -227,6 +227,60 @@ app.get("/api/films", (req, res) => {
   });
 });
 
+// API route: Films #3: Rent films to customer
+app.post("/api/rent", (req, res) => {
+  const { film_id, customer_id } = req.body;
+  if (!film_id || !customer_id) {
+    return res.status(400).json({ error: "film_id and customer_id are required" });
+  }
+
+  // find an available inventory copy for film
+  const findInventorySql = `
+    SELECT i.inventory_id
+    FROM inventory i
+    WHERE i.film_id = ?
+      AND NOT EXISTS (
+        SELECT 1 FROM rental r
+        WHERE r.inventory_id = i.inventory_id
+          AND r.return_date IS NULL
+      )
+    LIMIT 1;
+  `;
+
+  db.query(findInventorySql, [film_id], (err, invRows) => {
+    if (err) {
+      console.error("Error checking inventory:", err);
+      return res.status(500).json({ error: "Database error" });
+    }
+    if (invRows.length === 0) {
+      return res.status(409).json({ error: "No available copies for this film" });
+    }
+
+    const inventory_id = invRows[0].inventory_id;
+
+    // Create the rental
+    const insertRentalSql = `
+      INSERT INTO rental (rental_date, inventory_id, customer_id, staff_id)
+      VALUES (NOW(), ?, ?, 1);
+    `;
+    db.query(insertRentalSql, [inventory_id, customer_id], (err2, result) => {
+      if (err2) {
+        console.error("Error creating rental:", err2);
+        return res.status(500).json({ error: "Could not create rental (check customer_id exists)" });
+      }
+
+      return res.json({
+        message: "Rental created",
+        rental_id: result.insertId,
+        film_id,
+        customer_id,
+        inventory_id,
+      });
+    });
+  });
+});
+
+
 // API route: Customer #1/2: Customers table with pagination and search
 app.get("/api/customers", (req, res) => {
   const page = parseInt(req.query.page) || 1;
