@@ -382,6 +382,60 @@ app.delete("/api/customers/:id", (req, res) => {
     });
 });
 
+// API route: Customer #6: Customer rental history
+app.get("/api/customers/:id/details", (req, res) => {
+  const { id } = req.params;
+
+  const sql = `
+    SELECT 
+      c.customer_id, c.first_name, c.last_name, c.email,
+      r.rental_id, r.rental_date, r.return_date,
+      f.title AS film_title
+    FROM customer c
+    LEFT JOIN rental r ON c.customer_id = r.customer_id
+    LEFT JOIN inventory i ON r.inventory_id = i.inventory_id
+    LEFT JOIN film f ON i.film_id = f.film_id
+    WHERE c.customer_id = ?
+    ORDER BY r.rental_date DESC;
+  `;
+
+  db.query(sql, [id], (err, rows) => {
+    if (err) {
+      console.error("Error fetching customer details:", err);
+      return res.status(500).json({ error: "Database error" });
+    }
+    res.json(rows);
+  });
+});
+
+// API route: Customer #7: Check customer returns
+app.post("/api/return", (req, res) => {
+  const { rental_id } = req.body;
+  if (!rental_id) {
+    return res.status(400).json({ error: "rental_id is required" });
+  }
+
+  const sql = `
+    UPDATE rental
+    SET return_date = NOW()
+    WHERE rental_id = ? AND return_date IS NULL;
+  `;
+
+  db.query(sql, [rental_id], (err, result) => {
+    if (err) {
+      console.error("Error marking return:", err);
+      return res.status(500).json({ error: "Database error" });
+    }
+    if (result.affectedRows === 0) {
+      return res
+        .status(404)
+        .json({ error: "Rental not found or already returned" });
+    }
+    res.json({ message: "Rental marked as returned" });
+  });
+});
+
+
 // Start server
 app.listen(port, () => {
   console.log(`Backend running at http://localhost:${port}`);
