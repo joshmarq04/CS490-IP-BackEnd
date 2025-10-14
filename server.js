@@ -281,27 +281,44 @@ app.post("/api/rent", (req, res) => {
 });
 
 
-// API route: Customer #1/2: Customers table with pagination and search
+// API route: Customer #1/2: Customers table with pagination and search (active only)
 app.get("/api/customers", (req, res) => {
   const page = parseInt(req.query.page) || 1;
   const pageSize = 5;
   const offset = (page - 1) * pageSize;
-  const search = req.query.search || "";
+  const search = (req.query.search || "").trim();
 
-  let sql = "SELECT customer_id, first_name, last_name, email FROM customer";
-  let params = [];
+  let sql = `
+    SELECT customer_id, first_name, last_name, email
+    FROM customer
+    WHERE active = 1
+  `;
+  const params = [];
 
   if (search) {
-  if (!isNaN(search)) {
-    // search looks like a number → include ID
-    sql += " WHERE customer_id = ? OR first_name LIKE ? OR last_name LIKE ?";
-    params.push(parseInt(search), `%${search}%`, `%${search}%`);
-  } else {
-    // search is text → only match names
-    sql += " WHERE first_name LIKE ? OR last_name LIKE ?";
-    params.push(`%${search}%`, `%${search}%`);
+    if (!isNaN(Number(search))) {
+      // numeric search → match ID or names
+      sql += " AND (customer_id = ? OR first_name LIKE ? OR last_name LIKE ?)";
+      params.push(parseInt(search), `%${search}%`, `%${search}%`);
+    } else {
+      // text search → names only
+      sql += " AND (first_name LIKE ? OR last_name LIKE ?)";
+      params.push(`%${search}%`, `%${search}%`);
+    }
   }
-}
+
+  sql += " ORDER BY customer_id LIMIT ? OFFSET ?";
+  params.push(pageSize, offset);
+
+  db.query(sql, params, (err, results) => {
+    if (err) {
+      console.error("Error fetching customers:", err);
+      return res.status(500).json({ error: "Database error" });
+    }
+    res.json(results);
+  });
+});
+
 
 // API route: Customer #3: Add new customer
 app.post("/api/customers", (req, res) => {
@@ -311,7 +328,6 @@ app.post("/api/customers", (req, res) => {
     return res.status(400).json({ error: "Missing required fields" });
   }
 
-  // Hardcode store_id=1, address_id=1, active=1 for now
   const sql = `
     INSERT INTO customer (store_id, first_name, last_name, email, address_id, active)
     VALUES (1, ?, ?, ?, 1, 1)
@@ -323,18 +339,6 @@ app.post("/api/customers", (req, res) => {
       return res.status(500).json({ error: "Database error" });
     }
     res.json({ message: "Customer added successfully", customerId: result.insertId });
-  });
-});
-
-  sql += " LIMIT ? OFFSET ?";
-  params.push(pageSize, offset);
-
-  db.query(sql, params, (err, results) => {
-    if (err) {
-      console.error("Error fetching customers:", err);
-      return res.status(500).json({ error: "Database error" });
-    }
-    res.json(results);
   });
 });
 
@@ -362,24 +366,25 @@ app.put("/api/customers/:id", (req, res) => {
     });
 });
 
-// API route: Customer #5: Delete a customer
+// API route: Customer #5: Deactivate (soft-delete) a customer
 app.delete("/api/customers/:id", (req, res) => {
-    const { id } = req.params;
+  const { id } = req.params;
 
-    const sql = "DELETE FROM customer WHERE customer_id = ?";
+  const sql = "UPDATE customer SET active = 0 WHERE customer_id = ?";
 
-    db.query(sql, [id], (err, result) => {
-        if (err) {
-            console.error("Error deleting customer:", err);
-            return res.status(500).json({ error: "Database error" });
-        }
+  db.query(sql, [id], (err, result) => {
+    if (err) {
+      console.error("Error deactivating customer:", err);
+      return res.status(500).json({ error: "Database error" });
+    }
 
-        if (result.affectedRows === 0) {
-            return res.status(404).json({ error: "Customer not found" });
-        }
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: "Customer not found" });
+    }
 
-        res.json({ message: "Customer deleted successfully" });
-    });
+    // 204 = success, no content
+    res.sendStatus(204);
+  });
 });
 
 // API route: Customer #6: Customer rental history
